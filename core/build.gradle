@@ -1,0 +1,12 @@
+plugins { id 'java-library' }
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+sourceSets { test { java { srcDirs = ['src/test/java'] } } }
+tasks.register('sim', JavaExec) {
+    group = 'verification'
+    description = 'Runs the state-machine simulation against a fake world'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'cc.xbow.core.SimTest'
+}
