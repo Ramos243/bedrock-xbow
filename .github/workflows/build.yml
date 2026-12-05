@@ -1,0 +1,56 @@
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BASE_APK_URL: ${{ secrets.BASE_APK_URL }}   # optional: direct link to YOUR Minecraft Bedrock APK (private)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Install NDK + CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;26.1.10909125" "cmake;3.22.1"
+
+      - name: Simulation test (state machine on a fake world)
+        run: gradle :core:sim --no-daemon
+
+      - name: Build client APK
+        run: gradle :app:assembleDebug --no-daemon
+
+      - name: Upload client APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BedrockXbow-client-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Patch Minecraft APK
+        if: env.BASE_APK_URL != ''
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          export PATH="$BT:$PATH"
+          curl -fsSL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
+          curl -fsSL -o base.apk "$BASE_APK_URL"
+          python3 tools/patch_apk.py base.apk app/build/outputs/apk/debug/app-debug.apk minecraft-xbow.apk
+
+      - name: Upload patched Minecraft
+        if: env.BASE_APK_URL != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Minecraft-xbow-patched
+          path: minecraft-xbow.apk
