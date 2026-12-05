@@ -89,7 +89,8 @@ UseItemFn    p_useItem    = nullptr;
 BlockAtFn    p_blockAt    = nullptr;
 TickFn       orig_tick    = nullptr;
 
-template <typename T> T field(void* base, ptrdiff_t off) { return *reinterpret_cast<T*>(reinterpret_cast<uintptr_t>(base) + off); }
+template <typename T> T* fieldPtr(void* base, ptrdiff_t off) { return reinterpret_cast<T*>(reinterpret_cast<uintptr_t>(base) + off); }
+template <typename T> T field(void* base, ptrdiff_t off) { return *fieldPtr<T>(base, off); }
 
 void* local_player() {
     void* c = g_client.load();
@@ -180,13 +181,13 @@ static jfloatArray vec3(JNIEnv* env, float x, float y, float z) {
 JNI(jfloatArray, nFeet)(JNIEnv* env, jclass) {
     void* p = local_player();
     if (!p || sigs::OFF_PLAYER_POS < 0) return vec3(env, 0, 0, 0);
-    const float* v = &field<float>(p, sigs::OFF_PLAYER_POS);
+    const float* v = fieldPtr<float>(p, sigs::OFF_PLAYER_POS);
     return vec3(env, v[0], v[1], v[2]);
 }
 JNI(jfloatArray, nEye)(JNIEnv* env, jclass) {
     void* p = local_player();
     if (!p || sigs::OFF_PLAYER_POS < 0) return vec3(env, 0, 0, 0);
-    const float* v = &field<float>(p, sigs::OFF_PLAYER_POS);
+    const float* v = fieldPtr<float>(p, sigs::OFF_PLAYER_POS);
     float eh = sigs::OFF_PLAYER_EYE_HEIGHT >= 0 ? field<float>(p, sigs::OFF_PLAYER_EYE_HEIGHT) : 1.62f;
     return vec3(env, v[0], v[1] + eh, v[2]);
 }
@@ -203,7 +204,7 @@ JNI(jintArray, nCrosshair)(JNIEnv* env, jclass) {
     void* c = g_client.load();
     if (!c || sigs::OFF_CLIENT_HITRESULT < 0) return nullptr;
     // HitResult layout assumed: int type(0=none,1=tile,...), int x,y,z, uint8 face  (FILL: verify in disassembly)
-    const int32_t* h = &field<int32_t>(c, sigs::OFF_CLIENT_HITRESULT);
+    const int32_t* h = fieldPtr<int32_t>(c, sigs::OFF_CLIENT_HITRESULT);
     if (h[0] != 1) return nullptr;
     jint out[4] = {h[1], h[2], h[3], static_cast<jint>(*reinterpret_cast<const uint8_t*>(h + 4))};
     jintArray a = env->NewIntArray(4);
